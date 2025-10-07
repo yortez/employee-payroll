@@ -83,9 +83,9 @@ class PayrollResource extends Resource
 
                                     ->content(function (Get $get) {
                                         return new HtmlString(
-                                            'Base pay ' . '------------' . ' ₱' . number_format(($get('base_pay') ?? 0), 2)  . '<br>' .
-                                                'Overtime pay ' . '----------' . ' ₱' . number_format(($get('overtime_pay') ?? 0), 2)  . '<br>' .
-                                                'Holiday pay ' . '-----------' . ' ₱' . number_format(($get('holiday_pay') ?? 0), 2)
+                                            'Base pay ' . '---------' . ' ₱' . number_format(($get('base_pay') ?? 0), 2)  . '<br>' .
+                                                'Overtime pay ' . '-------' . ' ₱' . number_format(($get('overtime_pay') ?? 0), 2)  . '<br>' .
+                                                'Holiday pay ' . '--------' . ' ₱' . number_format(($get('holiday_pay') ?? 0), 2)
                                         );
                                     })
                                     ->columnSpanFull()
@@ -275,6 +275,7 @@ class PayrollResource extends Resource
                                             ->required(),
                                         Forms\Components\TextInput::make('amount')
                                             ->required()
+                                            ->default(0)
                                             ->numeric()
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($state, Set $set, Get $get) {
@@ -414,12 +415,25 @@ class PayrollResource extends Resource
 
         $rate = (float) $get('rate');
         $totalHours = (float) $get('total_hours');
+        // Calculate overtime hours for each type
+        $dtrPayrolls = collect($get('dtrPayrolls'));
+        $totalHoursOT = $dtrPayrolls->where('shift', 'overtime')->where('type', 'regular')->sum('hours');
+        $totalHoursOTSpecial = $dtrPayrolls->where('shift', 'overtime')->where('type', 'special holiday')->sum('hours');
+        $totalHoursOTLegal = $dtrPayrolls->where('shift', 'overtime')->where('type', 'legal holiday')->sum('hours');
+        // Regular overtime
+        $overtimePay = round(($rate * 1.25) * $totalHoursOT, 2);
+        // Special holiday overtime
+        $overtimePaySpecial = round(($rate * 1.69) * $totalHoursOTSpecial, 2 ?? 0);
+        // Legal holiday overtime
+        $overtimePayLegal = round(($rate * 2.60) * $totalHoursOTLegal, 2 ?? 0);
 
-        $totalSpecialHolidayPay = round(($rate * 1.30 - $rate) * $totalHoursSpecialHoliday, 2);
-        $totalLegalHolidayPay = round(($rate * 2.00 - $rate) * $totalHoursLegalHoliday, 2);
+        $totalSpecialHolidayPay = round(($rate * 1.30 - $rate) * $totalHoursSpecialHoliday, 2 ?? 0);
+        $totalLegalHolidayPay = round(($rate * 2.00 - $rate) * $totalHoursLegalHoliday, 2 ?? 0);
 
         $set('base_pay', round($rate * $totalHours, 2));
-        $set('overtime_pay', round(($rate * 1.25) * $totalHoursOT, 2));
+        // Total overtime pay
+        $set('overtime_pay', $overtimePay + $overtimePaySpecial + $overtimePayLegal);
+
         $set('holiday_pay', round($totalSpecialHolidayPay + $totalLegalHolidayPay, 2));
 
         // Fetch total deductions (ensure this field exists and is set)
@@ -438,12 +452,20 @@ class PayrollResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\TextColumn::make('release_date')
+                    ->label('Payroll Date')
+                    ->date('F d, Y')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('from')
                     ->date()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('to')
                     ->date()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\TextColumn::make('employee.name')
                     ->numeric()
                     ->sortable(),
@@ -463,8 +485,25 @@ class PayrollResource extends Resource
             ->filters([
                 //
             ])
+            ->headerActions([
+                Tables\Actions\Action::make('summary')
+                    ->label('Payroll Summary')
+                    ->icon('heroicon-o-document-text')
+                    ->url(route('payrolls.view')) // Remove the $record parameter
+                    ->openUrlInNewTab(),
+            ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                // Tables\Actions\Action::make('view')
+                //     ->label('Payroll Details')
+                //     ->icon('heroicon-o-eye')
+                //     ->url(fn(Payroll $record) => route('payroll.livewire', $record))
+                //     ->openUrlInNewTab(),
+                Tables\Actions\Action::make('view')
+                    ->label('Payroll New')
+                    ->icon('heroicon-o-eye')
+                    ->url(fn(Payroll $record) => route('payroll.view', $record))
+                    ->openUrlInNewTab(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

@@ -73,11 +73,16 @@ class PayrollsRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('release_date')
             ->columns([
-                Tables\Columns\TextColumn::make('release_date'),
-                Tables\Columns\TextColumn::make('from'),
-                Tables\Columns\TextColumn::make('to'),
-                Tables\Columns\TextColumn::make('total_hours'),
+                Tables\Columns\TextColumn::make('release_date')
+                    ->label('Payroll Date')
+                    ->date('F d, Y'),
+                Tables\Columns\TextColumn::make('from')
+                    ->label('From'),
+                Tables\Columns\TextColumn::make('to')
+                    ->label('To'),
+
                 Tables\Columns\TextColumn::make('amount')
+                    ->label('Amount')
                     ->money('PHP')
                     ->sortable(),
             ])
@@ -86,13 +91,24 @@ class PayrollsRelationManager extends RelationManager
             ])
             ->headerActions([])
             ->actions([
-                Tables\Actions\ViewAction::make()->modalWidth('full'),
-                Tables\Actions\Action::make('viewDtr')
-                    ->label('View DTR')
-                    ->icon('heroicon-o-eye')
-                    ->url(fn(Payroll $record) => route('payroll.livewire', $record))
-                    ->openUrlInNewTab(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('view')
+                        ->label('Payroll New')
+                        ->icon('heroicon-o-eye')
+                        ->url(fn(Payroll $record) => route('payroll.view', $record))
+                        ->openUrlInNewTab(),
+                    Tables\Actions\Action::make('print')
+                        ->label('Print Payroll')
+                        ->icon('heroicon-o-printer')
+                        ->openUrlInNewTab(),
+                    Tables\Actions\Action::make('edit')
+                        ->label('Edit')
+                        ->icon('heroicon-o-pencil')
+                        ->url(fn($record) => url("/admin/payrolls/{$record->id}/edit"))
+                        ->openUrlInNewTab(),
+                ])
             ])
+
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
