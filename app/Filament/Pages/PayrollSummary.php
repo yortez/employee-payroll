@@ -28,6 +28,10 @@ class PayrollSummary extends Page implements HasForms
     public $totalGrossPay = 0;
     public $totalNetPay = 0;
     public $totalDeductions = 0;
+    public $totalSSS = 0;
+    public $totalPhilhealth = 0;
+    public $totalHdmf = 0;
+    public $totalOtherDeductions = 0;
 
     public function mount(): void
     {
@@ -42,26 +46,26 @@ class PayrollSummary extends Page implements HasForms
     {
         return $form
             ->schema([
-                Section::make('Payroll Period')
-                    ->schema([
-                        DatePicker::make('from_date')
-                            ->label('From Date')
-                            ->required()
-                            ->native(false)
-                            ->displayFormat('Y-m-d')
-                            ->reactive()
-                            ->afterStateUpdated(fn() => $this->loadPayrollData()),
 
-                        DatePicker::make('to_date')
-                            ->label('To Date')
-                            ->required()
-                            ->native(false)
-                            ->displayFormat('Y-m-d')
-                            ->afterOrEqual('from_date')
-                            ->reactive()
-                            ->afterStateUpdated(fn() => $this->loadPayrollData()),
-                    ])
-            ])
+                DatePicker::make('from_date')
+                    ->label('From Date')
+                    ->required()
+                    ->native(false)
+                    ->displayFormat('Y-m-d')
+                    ->reactive()
+                    ->afterStateUpdated(fn() => $this->loadPayrollData()),
+
+                DatePicker::make('to_date')
+                    ->label('To Date')
+                    ->required()
+                    ->native(false)
+                    ->displayFormat('Y-m-d')
+                    ->afterOrEqual('from_date')
+                    ->reactive()
+                    ->afterStateUpdated(fn() => $this->loadPayrollData()),
+            ])->columns(2)
+
+
             ->statePath('data');
     }
 
@@ -127,6 +131,7 @@ class PayrollSummary extends Page implements HasForms
                         && stripos($description, 'pag-ibig') === false;
                 })->sum('amount');
 
+
                 return [
                     'id' => $payroll->id,
                     'employee_name' => $payroll->employee->name ?? 'N/A',
@@ -137,6 +142,7 @@ class PayrollSummary extends Page implements HasForms
                     'overtime_pay' => $payroll->overtime_pay ?? 0,
                     'holiday_pay' => $payroll->holiday_pay ?? 0,
                     'gross_pay' => $payroll->base_pay + $payroll->overtime_pay + $payroll->holiday_pay,
+
                     'total_deductions' => $totalDeductions,
                     'net_pay' => $payroll->base_pay + $payroll->overtime_pay + $payroll->holiday_pay - $totalDeductions,
                     'sss' => $sss,
@@ -147,9 +153,14 @@ class PayrollSummary extends Page implements HasForms
                 ];
             });
 
-        $this->totalGrossPay = $this->payrollData->sum('gross_pay');
-        $this->totalNetPay = $this->payrollData->sum('net_pay');
-        $this->totalDeductions = $this->payrollData->sum('total_deductions');
+        $payrollCollection = collect($this->payrollData);
+        $this->totalGrossPay = $payrollCollection->sum('gross_pay');
+        $this->totalNetPay = $payrollCollection->sum('net_pay');
+        $this->totalDeductions = $payrollCollection->sum('total_deductions');
+        $this->totalSSS = $payrollCollection->sum('sss');
+        $this->totalPhilhealth = $payrollCollection->sum('philhealth');
+        $this->totalHdmf = $payrollCollection->sum('hdmf');
+        $this->totalOtherDeductions = $payrollCollection->sum('other_deductions');
     }
 
     public function updatedData(): void
