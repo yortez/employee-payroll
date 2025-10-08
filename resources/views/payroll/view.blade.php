@@ -105,7 +105,7 @@
           <tr><td class="px-4  ">Regular</td><td class="px-4   text-right">{{ number_format($payroll->total_hours, 2) }}</td></tr>
           <tr class="bg-gray-500 text-white"><td class="px-4  ">Overtime</td><td class="px-4   text-right">{{ number_format($payroll->total_overtime, 2) }}</td></tr>
           <tr class="bg-yellow-300 text-black"><td class="px-4  ">Holiday</td><td class="px-4   text-right">{{ number_format($payroll->total_holiday, 2) }}</td></tr>
-          <tr class="bg-red-500 text-white"><td class="px-4  ">Absent</td><td class="px-4   text-right">{{ number_format($dtr->shift === 'absent') }}</td></tr>
+          <tr class="bg-red-500 text-white"><td class="px-4  ">Absent</td><td class="px-4   text-right">{{ number_format($payroll->dtrPayrolls->where('shift', 'absent')->count()) }}</td></tr>
         </tbody>
       </table>
     </div>

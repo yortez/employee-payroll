@@ -49,11 +49,21 @@ class PayrollResource extends Resource
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
                                             ->required(),
-                                        Forms\Components\TextInput::make('position')
+                                        Forms\Components\Select::make('position')
+                                            ->options([
+                                                'Staff' => 'Staff',
+                                                'Electrician' => 'Electrician',
+                                            ])
                                             ->required(),
-                                        Forms\Components\TextInput::make('department')
+                                        Forms\Components\Select::make('department')
+                                            ->options([
+                                                'Kitchen' => 'Kitchen',
+                                                'Dining' => 'Dining',
+                                                'Restaurant' => 'Restaurant',
+                                            ])
                                             ->required(),
                                         Forms\Components\TextInput::make('rate')
+                                            ->default(53.75)
                                             ->required()
                                             ->numeric(),
                                     ])
@@ -148,9 +158,18 @@ class PayrollResource extends Resource
                 Tabs::make()
                     ->tabs([
                         Tabs\Tab::make('Daily Time Record')
+
+
+
+
                             ->schema([
                                 Repeater::make('dtrPayrolls')
                                     ->label('')
+                                    ->extraItemActions([
+                                        Forms\Components\Actions\Action::make('add')
+                                            ->keyBindings(['ctrl+enter'])
+
+                                    ])
                                     ->relationship()
                                     ->schema([
                                         Forms\Components\DatePicker::make('date')
@@ -164,18 +183,24 @@ class PayrollResource extends Resource
                                             Forms\Components\Radio::make('shift')
                                                 ->options([
                                                     'opener' => 'Opener',
+                                                    'opener-lb' => 'Opener - LB',
                                                     'closer' => 'Closer',
                                                     'overtime' => 'Overtime',
                                                     'rest day' => 'Rest Day',
                                                     'absent' => 'Absent',
                                                 ])
                                                 ->live()
-                                                ->afterStateUpdated(function (Set $set, $state) {
+                                                ->afterStateUpdated(function (Set $set, Get $get, $state) {
                                                     if ($state === 'opener') {
                                                         $set('time_in', '10:00');
                                                         $set('time_out_break', '14:00');
                                                         $set('time_in_break', '16:00');
                                                         $set('time_out', '20:00');
+                                                    } elseif ($state === 'opener-lb') {
+                                                        $set('time_in', '10:00');
+                                                        $set('time_out_break', '13:00');
+                                                        $set('time_in_break', '17:00');
+                                                        $set('time_out', '22:00');
                                                     } elseif ($state === 'closer') {
                                                         $set('time_in', '12:00');
                                                         $set('time_out_break', '16:00');
@@ -187,6 +212,7 @@ class PayrollResource extends Resource
                                                         $set('time_in_break', null);
                                                         $set('time_out', null);
                                                     }
+                                                    self::updateHours($set, $get);
                                                 })
                                                 ->dehydrated(),
 
@@ -257,9 +283,10 @@ class PayrollResource extends Resource
                                     ->itemLabel(
                                         fn(array $state): ?string =>
                                         isset($state['date'], $state['shift'])
-                                            ? "{$state['date']} - " . ucfirst($state['shift']) . ' - ' . ucfirst($state['type'])
+                                            ? "{$state['date']} - " . ucfirst($state['shift']) . ' - ' . ucfirst($state['type']) . ' ' . ucfirst($state['hours'])
                                             : 'New Record'
-                                    )->addActionLabel('Add Record'),
+                                    )
+                                    ->addActionLabel('Add Record'),
 
 
                             ])->columns(2)
